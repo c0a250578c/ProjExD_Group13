@@ -87,13 +87,16 @@ CHUNKS: dict[str, dict[str, list]] = {
 }
 
 # 区間ごとの部品の並び．各区間の最初の部品は，建物を置くので必ず「広場」にする
+# 部品は全部で37個．止まらずに走ると，約3分で教授室に着く
 COURSE: list[list[str]] = [
-    ["広場", "平地", "段差", "平地", "穴", "足場", "平地", "段差", "穴", "平地"],  # 正門→学務課
-    ["広場", "足場", "穴", "階段", "平地", "二つの穴", "高い所の単位", "段差", "平地", "穴"],  # →IKEAラウンジ
-    ["広場", "平地", "広い穴", "段差", "足場", "二つの穴", "平地", "階段", "広い穴", "足場"],  # →図書館
-    ["広場", "二つの穴", "階段", "広い穴", "高い所の単位", "穴", "足場", "二つの穴", "平地", "広場"],  # →教授室
+    ["広場", "平地", "段差", "平地", "穴", "足場", "平地", "段差", "穴",
+     "階段", "平地", "二つの穴", "高い所の単位", "段差", "足場", "穴", "平地", "広い穴"],  # 正門→学務課
+    ["広場", "平地", "二つの穴", "足場", "階段", "穴"],  # 学務課→IKEAラウンジ
+    ["広場", "広い穴", "段差", "二つの穴", "平地", "足場"],  # IKEAラウンジ→図書館
+    ["広場", "階段", "高い所の単位", "広い穴", "穴", "二つの穴", "広場"],  # 図書館→教授室
 ]
 PLACES = ["正門", "学務課", "IKEAラウンジ", "図書館"]  # 各区間の始まりにある場所
+CHECKPOINT = "学務課"  # 中間地点にする場所（ここだけ）
 
 
 # ============================================================
@@ -179,7 +182,7 @@ class Stage:
         self.coin_places: list[tuple[int, int]] = []  # コインの中心座標
         self.credit_places: list[tuple[int, int]] = []  # 落ちている単位の中心座標
         self.enemy_places: list[int] = []  # 見本の敵のx座標
-        self.place_xs: list[int] = []  # PLACESの各場所のx座標（中間ポイントに使う）
+        self.place_xs: list[int] = []  # PLACESの各場所のx座標
         self.scroll = 0  # 画面の左端が，コースのどこにあるか
 
         left = 0  # 次の部品を置くx座標
@@ -192,6 +195,7 @@ class Stage:
         self.solids = self.grounds + self.blocks  # 通り抜けられないもの
         self.start_x = 120  # 主人公のスタート地点
         self.goal_x = self.width - 300  # 教授室の扉のx座標
+        self.check_x = self.place_xs[PLACES.index(CHECKPOINT)] + 240  # 中間地点（建物の前）のx座標
 
     def add_chunk(self, chunk: dict[str, list], left: int):
         """
@@ -739,6 +743,8 @@ def play_course(screen: pg.Surface) -> str:
                     enemies = pg.sprite.Group(make_enemies(stage))
             else:
                 stage.update(player)
+                if player.rect.centerx >= stage.check_x:  # 中間地点を通ったら，次からここで再開する
+                    respawn_x = stage.check_x
                 enemies.update(stage, player)
                 for enemy in pg.sprite.spritecollide(player, enemies, False):
                     if player.missed:  # 同時に2体に当たっても，ミスは1回
